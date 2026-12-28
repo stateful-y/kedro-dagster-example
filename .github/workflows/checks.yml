@@ -123,6 +123,43 @@ jobs:
           DIFF_AGAINST: HEAD
           PYTEST_XDIST_AUTO_NUM_WORKERS: 0
 
+  # Build the deployment image when a pull request changes docker/, pyproject.toml or
+  # uv.lock, and on every other event (such as a push to main). The job always runs, so
+  # that `CI passed` never waits on a skipped required job; its first step decides
+  # whether the build is needed.
+  docker_build:
+    name: Build the Docker image
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+
+      - name: Check whether the image is affected
+        id: changes
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if [ "$EVENT_NAME" != "pull_request" ]; then
+            echo "build=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # A separate command, so that a failing git diff fails the step. --no-renames
+          # also lists the old path of a moved file.
+          files="$(git diff --no-renames --name-only "$BASE_SHA" HEAD)"
+          if grep -qE '^(docker/|pyproject\.toml$|uv\.lock$)' <<< "$files"; then
+            echo "build=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "build=false" >> "$GITHUB_OUTPUT"
+            echo "No change to docker/, pyproject.toml or uv.lock: the image build is skipped."
+          fi
+
+      - name: Build the image
+        if: steps.changes.outputs.build == 'true'
+        run: docker build -f docker/Dockerfile .
+
   # One stable name for the org ruleset to require. The job names above carry matrix
   # values, so none of them can be named in a ruleset directly. This roll-up depends on
   # every test job and passes only when they all succeeded.
@@ -132,6 +169,7 @@ jobs:
     needs:
       - ckeck
       - checks_postgres
+      - docker_build
     runs-on: ubuntu-latest
     steps:
       - name: Fail if any required job did not pass

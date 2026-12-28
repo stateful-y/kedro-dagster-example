@@ -1,4 +1,12 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": ["github>stateful-y/renovate-config"]
+  "extends": ["github>stateful-y/renovate-config"],
+  "packageRules": [
+    {
+      "description": "Keep the python base image of docker/Dockerfile on a Python version the project supports. A minor update (such as 3.15-slim-trixie) is a manual change, made together with UV_PYTHON in the Dockerfile and requires-python in pyproject.toml.",
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["python"],
+      "allowedVersions": "<3.14"
+    }
+  ]
 }

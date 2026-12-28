@@ -98,19 +98,27 @@ kedro dagster dev --env <KEDRO_ENV>
 
 You’ll see your Kedro datasets as Dagster assets and your pipelines as Dagster jobs.
 
-The `dev` environments require a Postgres database. You can run one locally using Docker:
+The `dev` environments require a Postgres database. First, set the environment variables that the Kedro catalog reads to connect to the database. The container reads `POSTGRES_PORT` too:
+
+```bash
+export POSTGRES_USER=dev_user
+export POSTGRES_PASSWORD=dev_password
+export POSTGRES_HOST=localhost
+export POSTGRES_PORT=5432  # or another free port
+```
+
+If another program already uses port 5432, set `POSTGRES_PORT` to a free port: the container publishes the database on that port, and the Kedro catalog connects to it.
+
+The container uses Postgres 19. If you started this database before with an earlier Postgres version, remove its old data volume first, because Postgres 18 and later keep their data in another layout (otherwise the container keeps restarting):
+
+```bash
+docker compose -f docker/dev.docker-compose.yml down -v
+```
+
+Then run the database locally using Docker:
 
 ```bash
 docker compose -f docker/dev.docker-compose.yml up -d
-```
-
-Then, set the appropriate environment variables so that the Kedro catalog can connect to the database:
-
-```bash
-export POSTGRES_USER=dev_db
-export POSTGRES_PASSWORD=dev_password
-export POSTGRES_HOST=localhost
-export POSTGRES_PORT=5432
 ```
 
 Finally, run the Dagster UI for the desired environment:
@@ -121,13 +129,18 @@ kedro dagster dev --env dev
 
 ### Deploying the Pipelines
 
-Each Kedro environment maps to its own Dagster code location. If you’re using Dagster on Kubernetes, build a separate Docker image per environment (e.g., `local`, `dev`, `staging`, `prod`).
+Each Kedro environment maps to its own Dagster code location. One Docker image serves every environment: the environment is chosen when a container starts, with the `KEDRO_ENV` variable (the image defaults to `prod`). Build the image from the repository root:
 
 ```bash
-# Example Docker build for the staging environment
-docker build \
-  --build-arg KEDRO_ENV=staging \
-  -t myrepo/kedro-dagster:staging .
+docker build -f docker/Dockerfile -t myrepo/kedro-dagster .
 ```
+
+Then run a pipeline of an environment in it, for example `staging`:
+
+```bash
+docker run --rm -e KEDRO_ENV=staging -e KEDRO_LOGGING_MODULE_ALLOWLIST=kedro_dagster myrepo/kedro-dagster kedro run --pipeline data_processing
+```
+
+A Dagster deployment runs the code location server of each environment from this same image, with `KEDRO_ENV` set for that code location (for example, in the code location settings of Dagster on Kubernetes).
 
 See [`kedro-docker`](https://github.com/kedro-org/kedro-plugins/tree/main/kedro-docker) for more information on how to create a Docker image for your Kedro project.
