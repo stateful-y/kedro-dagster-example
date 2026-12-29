@@ -48,3 +48,9 @@ shuttles_partition:
   metadata:
       description: "Partition of raw CSV file containing shuttles' data."
       group_name: initial
+
+"{namespace}.{variant}.r2_score":
+  type: kedro_mlflow.io.metrics.MlflowMetricDataset
+  key: "{namespace}.{variant}.r2_score"
+  metadata:
+    description: "R² score of the {variant} model of {namespace}, logged to MLflow."

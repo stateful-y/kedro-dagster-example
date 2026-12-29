@@ -37,12 +37,22 @@ schedules:
     cron_schedule: "30 2 * * *"
 
 jobs:
-  # Job factories: a key with a '{placeholder}' marker expands into one concrete
-  # job per pipeline namespace. Here '{product}' binds to the namespaces of each
-  # pipeline (reviews_predictor, price_predictor), so the two factory keys below
-  # render four jobs: reviews_predictor__data_processing_candidate1,
-  # price_predictor__data_processing_candidate1, and the data_science pair.
-  # Preview the expansion with `kedro dagster resolve-patterns -e staging`.
+  # Factories: '{product}' renders one job per product namespace.
+  # The sensors pair jobs whose keys differ only in `companies_partitions`.
+
+  # One run per partition key. The daily schedule launches all three.
+  "{product}__companies_partitions_candidate1":
+    pipeline:
+      pipeline_name: companies_partitions
+      node_namespaces:
+      - "{product}"
+      tags:
+      - candidate1
+    loggers: ["file_logger", "console_logger"]
+    executor: multiprocessing
+    schedule: daily
+
+  # No key. The collect_ sensor launches it once every key has succeeded.
   "{product}__data_processing_candidate1":
     pipeline:
       pipeline_name: data_processing
@@ -52,8 +62,8 @@ jobs:
       - candidate1
     loggers: ["file_logger", "console_logger"]
     executor: multiprocessing
-    schedule: daily
 
+  # No key. The train_ sensor launches it after data_processing succeeds.
   "{product}__data_science_candidate1":
     pipeline:
       pipeline_name: data_science
@@ -63,4 +73,3 @@ jobs:
       - candidate1
     loggers: ["file_logger", "console_logger"]
     executor: sequential
-    schedule: daily

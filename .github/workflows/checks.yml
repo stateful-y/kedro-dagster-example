@@ -123,6 +123,11 @@ jobs:
           DIFF_AGAINST: HEAD
           PYTEST_XDIST_AUTO_NUM_WORKERS: 0
 
+      # The sensor tests use stub jobs and no environment, so they run once.
+      - name: Run the sensor tests
+        if: matrix.kedro-env == 'local'
+        run: nox -s tests_sensors
+
   # Build the deployment image when a pull request changes docker/, pyproject.toml or
   # uv.lock, and on every other event (such as a push to main). The job always runs, so
   # that `CI passed` never waits on a skipped required job; its first step decides

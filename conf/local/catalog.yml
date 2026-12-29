@@ -23,22 +23,11 @@
   metadata:
       description: "Dagster partition of raw CSV file containing preprocessed companies' data."
 
-"{namespace}.preprocessed_companies_partition":
-  type: partitions.PartitionedDataset
-  path: data/02_intermediate/local/{namespace}/preprocessed_companies/
-  dataset:
-    type: pandas.CSVDataset
-  metadata:
-      description: "Partition of raw CSV file containing preprrocessed companies' data."
-
 "{namespace}.preprocessed_companies":
   type: pandas.ParquetDataset
   filepath: data/02_intermediate/local/{namespace}/preprocessed_companies.pq
   metadata:
     description: "A Parquet file containing preprocessed companies's data for {namespace}."
-
-"{namespace}.is_company_preprocessing_done":
-  type: kedro_dagster.DagsterNothingDataset
 
 "{namespace}.preprocessed_shuttles":
   type: pandas.ParquetDataset

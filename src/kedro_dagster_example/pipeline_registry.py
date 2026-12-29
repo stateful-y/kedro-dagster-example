@@ -5,7 +5,7 @@ import os
 from kedro.framework.project import find_pipelines
 from kedro.pipeline import Pipeline
 
-KEDRO_ENV = os.getenv("KEDRO_ENV")
+KEDRO_ENV = os.getenv("KEDRO_ENV", "local")
 
 
 def register_pipelines() -> dict[str, Pipeline]:
@@ -17,7 +17,7 @@ def register_pipelines() -> dict[str, Pipeline]:
     """
     pipelines = find_pipelines()
 
-    env_pipeline_names = ["data_processing", "data_science"]
+    env_pipeline_names = ["companies_partitions", "data_processing", "data_science"]
     if KEDRO_ENV in ["local", "dev"]:
         env_pipeline_names.append("model_tuning")
 

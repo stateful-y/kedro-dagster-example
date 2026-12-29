@@ -18,6 +18,20 @@ executors:
       max_concurrent: 2
 
 jobs:
+  # The sensors pair jobs whose keys differ only in `companies_partitions`.
+
+  # One run per partition key (10.csv, 20.csv, 30.csv).
+  price_predictor_companies_partitions_test1:
+    pipeline:
+      pipeline_name: companies_partitions
+      node_namespaces:
+      - price_predictor
+      tags:
+      - test1
+    loggers: ["console_logger"]
+    executor: multiprocessing
+
+  # No key. The collect_ sensor launches it once every key has succeeded.
   price_predictor_data_processing_test1:
     pipeline:
       pipeline_name: data_processing
@@ -28,6 +42,7 @@ jobs:
     loggers: ["console_logger"]
     executor: multiprocessing
 
+  # No key. The train_ sensor launches it after data_processing succeeds.
   price_predictor_data_science_test1:
     pipeline:
       pipeline_name: data_science
@@ -38,6 +53,7 @@ jobs:
     loggers: ["console_logger"]
     executor: sequential
 
+  # No key. The sensors do not launch it.
   price_predictor_model_tuning_test1:
     pipeline:
       pipeline_name: model_tuning
