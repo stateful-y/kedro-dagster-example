@@ -33,6 +33,17 @@ def _env_tag_pipeline_triplets():
     return triplets
 
 
+def test_registry_defaults_to_local_without_kedro_env(monkeypatch):
+    # Plain `kedro run` with no KEDRO_ENV uses the conf of `local`, so the registry must
+    # register the pipelines of `local`, including model_tuning.
+    monkeypatch.delenv("KEDRO_ENV", raising=False)
+    configure_project("kedro_dagster_example")
+    registry = importlib.reload(importlib.import_module("kedro_dagster_example.pipeline_registry"))
+
+    assert registry.KEDRO_ENV == "local"
+    assert "model_tuning" in registry.register_pipelines()
+
+
 @pytest.mark.parametrize("env,tag,pipeline_name", _env_tag_pipeline_triplets())
 def test_all_pipelines_run_for_all_tags(env, tag, pipeline_name):
     # Ensure modules reflect the selected env

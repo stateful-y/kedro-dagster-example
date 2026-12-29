@@ -9,6 +9,10 @@ run with no key, in this order:
 2. The training sensor requests the `data_science` job when a `data_processing` run
    succeeds.
 
+The sensors read runs of these jobs only. An asset run (Dagster's `__ASSET_JOB`) does
+not count, so re-run a failed key from the Partitions tab of the keyed job, not from the
+asset page.
+
 The sensors are built from the code location, so this module holds no environment
 name. They run by default where a schedule launches the keyed job, and are stopped by
 default elsewhere.
@@ -33,7 +37,8 @@ def pair_jobs(
 
     A keyed job is a job with a partition definition whose `dagster.yml` key contains
     `companies_partitions`. Its partners are the jobs whose keys replace that part with
-    `data_processing` and with `data_science`.
+    `data_processing` and with `data_science`. Every job with a partition definition
+    must be a keyed job: with another key, no sensor would launch its partners.
 
     Parameters
     ----------
@@ -48,12 +53,20 @@ def pair_jobs(
     Raises
     ------
     ValueError
-        If a keyed job has no `data_processing` or no `data_science` partner.
+        If a job with a partition definition has a key that does not contain
+        `companies_partitions`, or if a keyed job has no `data_processing` or no
+        `data_science` partner.
     """
     triples = []
     for key, job in named_jobs.items():
-        if KEYED_PIPELINE not in key or job.partitions_def is None:
+        if job.partitions_def is None:
             continue
+        if KEYED_PIPELINE not in key:
+            raise ValueError(
+                f"The job '{key}' has a partition definition, but its key does not contain "
+                f"'{KEYED_PIPELINE}', so no sensor would launch its partner jobs. Rename it "
+                f"so that its key contains '{KEYED_PIPELINE}'."
+            )
         partners = []
         for pipeline in (PROCESSING_PIPELINE, TRAINING_PIPELINE):
             partner_key = key.replace(KEYED_PIPELINE, pipeline)

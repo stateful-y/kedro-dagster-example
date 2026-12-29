@@ -178,6 +178,8 @@ def test_schedules(env_defs):
         with dg.DagsterInstance.ephemeral() as instance:
             result = schedule.evaluate_tick(dg.build_schedule_context(instance=instance))
         assert [request.partition_key for request in result.run_requests] == PARTITION_KEYS, schedule.name
+        # kedro-dagster creates schedules stopped; each is started once after the first deploy.
+        assert schedule.default_status == dg.DefaultScheduleStatus.STOPPED, schedule.name
 
 
 def test_assets(env_defs):
@@ -231,12 +233,6 @@ def test_sensors(env_defs):
 
     expected_status = dg.DefaultSensorStatus.RUNNING if env in ("staging", "prod") else dg.DefaultSensorStatus.STOPPED
     assert {sensor.default_status for sensor in sensors.values()} == {expected_status}
-
-
-def test_keyed_schedules_are_stopped_by_default(env_defs):
-    _, loaded = env_defs
-    for schedule in loaded.defs.schedules:
-        assert schedule.default_status == dg.DefaultScheduleStatus.STOPPED, schedule.name
 
 
 def test_r2_score_assets(env_defs):

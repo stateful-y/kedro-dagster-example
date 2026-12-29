@@ -52,7 +52,8 @@ def preprocess_companies(companies: dict[str, Callable[[], pd.DataFrame]]) -> di
     """Preprocesses the data for companies.
 
     Args:
-        companies: Raw data.
+        companies: Raw partitions, as a mapping of each partition key to a function
+            that loads it.
 
     Returns
     -------

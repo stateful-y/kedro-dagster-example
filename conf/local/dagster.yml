@@ -20,6 +20,10 @@ executors:
 jobs:
   # Keyed job: `preprocess_companies_node` reads and writes partitioned datasets,
   # so each run processes one partition key (10.csv, 20.csv or 30.csv).
+  # The sensors of `sensors.py` pair jobs by key: a keyed job key contains
+  # `companies_partitions`, and its partner jobs have the same key with
+  # `data_processing` and `data_science` in its place. A partitioned job with
+  # another key fails to load.
   price_predictor_companies_partitions_test1:
     pipeline:
       pipeline_name: companies_partitions

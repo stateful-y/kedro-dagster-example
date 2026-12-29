@@ -53,6 +53,10 @@ jobs:
 
   # Keyed jobs: each run preprocesses one companies partition key. The daily
   # schedule launches one run per key (10.csv, 20.csv and 30.csv) at each tick.
+  # The sensors of `sensors.py` pair jobs by key: a keyed job key contains
+  # `companies_partitions`, and its partner jobs have the same key with
+  # `data_processing` and `data_science` in its place. A partitioned job with
+  # another key fails to load.
   "{product}__companies_partitions_base":
     pipeline:
       pipeline_name: companies_partitions

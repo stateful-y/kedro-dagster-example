@@ -99,6 +99,10 @@ def test_all_dagster_jobs_run_for_all_envs(env, job_key, partition_key, location
             if not (partitions_dir / key).exists():
                 _execute(location, keyed_job, key)
 
+    if "data_processing" in job_key:
+        # Remove the table of an earlier run, so the row check below reads this run's table.
+        partitions_dir.with_suffix(".pq").unlink(missing_ok=True)
+
     _execute(location, job_def)
 
     if "data_processing" in job_key:

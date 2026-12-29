@@ -45,7 +45,7 @@ In this repo, each environment’s `catalog.yml` points to local data. In practi
 
 ### Jobs, partitions and ordering
 
-The companies data is stored as three partition files. The `companies_partitions` pipeline preprocesses them: its node reads and writes partitioned datasets, so kedro-dagster runs it once per partition key, in a **keyed job** whose partition definition has the keys `10.csv`, `20.csv` and `30.csv`. One run of a keyed job processes one key. The other nodes of the former `data_processing` pipeline run with no key, so they stay in the `data_processing` pipeline, and its job reads every stored partition.
+The companies data is stored as three partition files. The `companies_partitions` pipeline preprocesses them: its node reads and writes partitioned datasets, so kedro-dagster runs it once per partition key, in a **keyed job** whose partition definition has the keys `10.csv`, `20.csv` and `30.csv`. One run of a keyed job processes one key: key `10.csv` preprocesses the raw file `data/01_raw/companies/1.csv`, `20.csv` preprocesses `2.csv`, and `30.csv` preprocesses `3.csv`. The other nodes of the former `data_processing` pipeline run with no key, so they stay in the `data_processing` pipeline, and its job reads every stored partition.
 
 In `staging` and `prod`, only the keyed jobs have a schedule. Each tick of the `daily` schedule launches three runs of each keyed job, one per key. With more keys, a tick launches more runs at once, and each run loads the Kedro project: Dagster's run queue limits (`max_concurrent_runs`, or tag concurrency limits) bound how many run together. This project does not configure them.
 
@@ -80,6 +80,8 @@ The jobs with no key have no schedule. Two sensors of `src/kedro_dagster_example
 2. `train_<data_science job>`, for example `train_staging__price_predictor__data_science_candidate1`, requests one run of the `data_science` job when a run of the `data_processing` job succeeds. A failed `data_processing` run requests nothing.
 
 The sensors are running by default where a schedule launches the keyed job (`staging` and `prod`). In `local` and `dev`, they are defined but stopped by default.
+
+The sensors count runs of these jobs only, including the runs of a backfill. An asset run does not count: re-run a failed key from the **Partitions** tab of the keyed job, not from the asset page, or the collector keeps waiting for that key.
 
 `evaluate_model` returns the R² score of each trained model, and the dataset `<product>.<variant>.r2_score` logs it to MLflow as the metric of the same name, for example `price_predictor.test1.r2_score`. No node reads it, so it is the asset of the training nodes: `split_data_node`, `train_model_node` and `evaluate_model_node` form one asset definition, whose asset is `<env>/<product>/<variant>/r2_score`, for example `local/price_predictor/test1/r2_score`. The trained `regressor` is not an asset, because `evaluate_model` reads it in the run that tracked it. For the same reason, an asset run launched from the UI runs all its steps in one process: `definitions.py` passes the in-process executor to Dagster, wrapped with `with_kedro_hooks`.
 
@@ -163,12 +165,14 @@ for key in 10.csv 20.csv 30.csv; do
 done
 ```
 
+Without `DAGSTER_HOME`, `dagster job execute` and `kedro dagster dev` each store their runs in a temporary folder that is deleted when the command exits. The runs of this loop then do not appear in the Dagster UI, and the sensors do not see them. To keep the runs and share them, export the same folder in both shells, for example `export DAGSTER_HOME="$HOME/dagster_home"`.
+
 To chain the jobs in `local` as in `staging`, start the sensors in the Dagster UI: open the **Automation** page, and turn on `collect_local__price_predictor_data_processing_test1` and `train_local__price_predictor_data_science_test1`. The sensors are evaluated by the Dagster daemon, which `kedro dagster dev` starts. Then launch a backfill of the keyed job for every key.
 
 If a `data_science` run fails, re-execute the whole run, not "from failure": its three nodes share the tracked regressor, and kedro-dagster refuses a re-execution that runs only some of them. See the [kedro-dagster upgrade guide](https://kedro-dagster.readthedocs.io/en/latest/pages/how-to/upgrade-from-0-8/).
 
 > [!WARNING]
-> Do not launch a `data_processing` job by hand while runs of its keyed job are in progress. The collector sensor counts only keyed runs created after the latest `data_processing` run, so the keyed runs in progress no longer count, and the collection waits for the keyed runs of the next tick.
+> Do not launch a `data_processing` job by hand while runs of its keyed job are in progress. The collector sensor counts only keyed runs created after the latest `data_processing` run, so the keyed runs in progress no longer count. The collection then waits for new runs of every key: the next tick of the schedule in `staging` and `prod`, or a new backfill in `local` and `dev`.
 
 The `dev` environments require a Postgres database. First, set the environment variables that the Kedro catalog reads to connect to the database. The container reads `POSTGRES_PORT` too:
 

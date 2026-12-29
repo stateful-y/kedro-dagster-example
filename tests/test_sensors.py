@@ -242,6 +242,32 @@ def test_collector_skips_keyed_runs_created_before_a_collection_launched_by_hand
     assert all(key in result.skip_message for key in KEYS)
 
 
+def test_collector_skips_keys_that_only_asset_runs_rebuilt(jobs, instance, sensors):
+    # A key rebuilt from its asset page runs under Dagster's asset job, not the keyed
+    # job, so it does not count.
+    for key in KEYS:
+        instance.add_run(
+            dg.DagsterRun(job_name="__ASSET_JOB", status=dg.DagsterRunStatus.SUCCESS, tags={"dagster/partition": key})
+        )
+
+    result = _evaluate_collector(sensors[0], instance)
+
+    assert isinstance(result, dg.SkipReason)
+    assert all(key in result.skip_message for key in KEYS)
+
+
+def test_collector_skips_runs_of_another_keyed_job_with_the_same_keys(jobs, instance, sensors):
+    # In staging and prod, the keyed jobs of the two products share the keys.
+    other_keyed = _stub_job("other_companies_partitions_v1", dg.StaticPartitionsDefinition(KEYS))
+    for key in KEYS:
+        _run(other_keyed, instance, partition_key=key)
+
+    result = _evaluate_collector(sensors[0], instance)
+
+    assert isinstance(result, dg.SkipReason)
+    assert all(key in result.skip_message for key in KEYS)
+
+
 # Collector: repeated evaluation
 
 
@@ -278,6 +304,22 @@ def test_trainer_requests_a_run_after_a_successful_collection(jobs, instance, se
     assert isinstance(result, dg.RunRequest)
     # One run key per data_processing run: the sensor daemon drops a repeated key.
     assert result.run_key == collection.run_id
+
+
+def test_trainer_monitors_only_the_data_processing_job(jobs, instance, sensors):
+    # Under the daemon, the sensor reads run events after its cursor. A direct call
+    # skips the job filter, so this test evaluates two ticks instead.
+    trainer = sensors[1]
+    repository = dg.Definitions(jobs=list(jobs.values()), sensors=list(sensors)).get_repository_def()
+    first = trainer.evaluate_tick(dg.build_sensor_context(instance=instance, repository_def=repository))
+    _run_keys(jobs, instance)
+    collection = _run(jobs[PROCESSING_KEY], instance)
+
+    second = trainer.evaluate_tick(
+        dg.build_sensor_context(instance=instance, repository_def=repository, cursor=first.cursor)
+    )
+
+    assert [request.run_key for request in second.run_requests] == [collection.run_id]
 
 
 def test_trainer_skips_a_failed_collection(jobs, instance, sensors):
@@ -323,4 +365,11 @@ def test_pair_jobs_rejects_a_keyed_job_with_a_missing_partner(jobs):
     del jobs[TRAINING_KEY]
 
     with pytest.raises(ValueError, match=f"'{KEYED_KEY}' has no partner job '{TRAINING_KEY}'"):
+        pair_jobs(jobs)
+
+
+def test_pair_jobs_rejects_a_partitioned_job_whose_key_breaks_the_convention(jobs):
+    jobs["shop_companies_v1"] = _stub_job("shop_companies_v1", dg.StaticPartitionsDefinition(KEYS))
+
+    with pytest.raises(ValueError, match="'shop_companies_v1' has a partition definition"):
         pair_jobs(jobs)
