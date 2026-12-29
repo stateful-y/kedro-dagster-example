@@ -1,0 +1,20 @@
+# Read by BuildKit for `docker build -f docker/Dockerfile .` (the ignore
+# file of a Dockerfile sits next to it, named <Dockerfile>.dockerignore).
+# Everything is excluded, then only what the image needs is allowed back.
+*
+
+!README.md
+!pyproject.toml
+!uv.lock
+!src
+!conf
+!data/01_raw
+
+# Never send bytecode caches or credential files, even inside allowed
+# folders. The one tracked credentials file is allowed back: it only reads
+# environment variables.
+**/__pycache__
+**/*.pyc
+conf/**/credentials*
+conf/**/.env
+!conf/dev/credentials.yml

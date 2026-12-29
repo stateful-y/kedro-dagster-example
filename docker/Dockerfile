@@ -1,7 +1,10 @@
-########################
-# 1️⃣ Base image (Alpine)
-########################
-FROM alpine:3.25 AS base
+##############################
+# 1️⃣ Base image (Debian slim)
+##############################
+# The image ships Python 3.13 in /usr/local, which the non-root user can
+# read. Every locked package has a glibc (manylinux) wheel, so nothing is
+# compiled during the build.
+FROM python:3.13-slim-trixie AS base
 
 # ------------------------------------------------------------------
 # 1️⃣1️⃣ Copy the `uv` binary from the official image.
@@ -11,31 +14,29 @@ FROM alpine:3.25 AS base
 COPY --from=ghcr.io/astral-sh/uv:latest /uv /usr/local/bin/uv
 
 # ------------------------------------------------------------------
-# 1️⃣2️⃣ Install runtime packages we need later (bash)
-# ------------------------------------------------------------------
-RUN apk update && \
-    apk add --no-cache bash
-
-# ------------------------------------------------------------------
-# 1️⃣3️⃣ Environment variables that affect Python/uv behaviour
+# 1️⃣2️⃣ Environment variables that affect Python/uv behaviour.
+#     uv uses the Python of the image and never downloads one: a
+#     Python downloaded under /root would be unreadable by kedro_user.
 # ------------------------------------------------------------------
 ENV PYTHONFAULTHANDLER=1 \
     PYTHONHASHSEED=random \
     PYTHONUNBUFFERED=1 \
     UV_COMPILE_BYTECODE=1 \
-    UV_LINK_MODE=copy
+    UV_LINK_MODE=copy \
+    UV_PYTHON_DOWNLOADS=never \
+    UV_PYTHON=python3.13
 
 # ------------------------------------------------------------------
-# 1️⃣4️⃣ Create a non‑root user that will run the app
+# 1️⃣3️⃣ Create a non‑root user that will run the app
 # ------------------------------------------------------------------
 ARG KEDRO_UID=999
 ARG KEDRO_GID=1000
 
-RUN addgroup -g "${KEDRO_GID}" kedro_group && \
-    adduser -D -h /home/kedro_user -s /bin/bash -G kedro_group -u "${KEDRO_UID}" kedro_user
+RUN groupadd -g "${KEDRO_GID}" kedro_group && \
+    useradd -m -d /home/kedro_user -s /bin/bash -g kedro_group -u "${KEDRO_UID}" kedro_user
 
 # ------------------------------------------------------------------
-# 1️⃣5️⃣ Create the application directory and give ownership to the user
+# 1️⃣4️⃣ Create the application directory and give ownership to the user
 # ------------------------------------------------------------------
 RUN mkdir -p /usr/app && \
     chown -R kedro_user:kedro_group /usr/app
@@ -51,12 +52,11 @@ FROM base AS builder
 # ------------------------------------------------------------------
 # 2️⃣1️⃣ Install the project's Python dependencies using uv.
 #       The `--mount` flags give us a persistent cache and bind the
-#       lockfile / pyproject / packages directory from the host.
+#       lockfile and pyproject from the host.
 # ------------------------------------------------------------------
 RUN --mount=type=cache,target=/root/.cache/uv \
     --mount=type=bind,source=uv.lock,target=uv.lock \
     --mount=type=bind,source=pyproject.toml,target=pyproject.toml \
-    --mount=type=bind,source=packages,target=packages,rw \
     uv sync --locked --no-install-workspace --no-dev
 
 
@@ -72,21 +72,26 @@ ENV VIRTUAL_ENV=/usr/app/.venv \
     PATH="/usr/app/.venv/bin:${PATH}"
 
 # ------------------------------------------------------------------
-# 3️⃣2️⃣ Expose the branch name and Kedro env at runtime
+# 3️⃣2️⃣ Expose the branch name and the default Kedro env at runtime.
+#       One image serves every environment: set another one with
+#       `docker run -e KEDRO_ENV=<env>`.
 # ------------------------------------------------------------------
 ENV BRANCH="main"
 ENV KEDRO_ENV="prod"
 ENV KEDRO_LOGGING_MODULE_ALLOWLIST="kedro_dagster"
 
 # ------------------------------------------------------------------
-# 3️⃣3️⃣ Copy the source tree (respect .dockerignore) and the
-#       virtual‑env that was built in the previous stage.
+# 3️⃣3️⃣ Copy the source tree (see docker/Dockerfile.dockerignore) as
+#       kedro_user, so that it can write data/, and the virtual‑env
+#       that was built in the previous stage.
 # ------------------------------------------------------------------
-COPY . /usr/app/
+COPY --chown=kedro_user:kedro_group . /usr/app/
 COPY --from=builder ${VIRTUAL_ENV} ${VIRTUAL_ENV}
 
 # ------------------------------------------------------------------
-# 3️⃣4️⃣ Install the *application* itself (no dev deps, no editable mode)
+# 3️⃣4️⃣ Install the *application* itself (no dev deps, no editable mode).
+#       The image holds no .git, so hatch-vcs gives the project its
+#       fallback version 0.0.0, which no code reads.
 # ------------------------------------------------------------------
 RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --locked --no-dev --no-editable
