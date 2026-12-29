@@ -1749,10 +1749,9 @@ wheels = [
 
 [[package]]
 name = "kedro-dagster"
-version = "0.8.2.dev151+g45e59e81f"
-source = { git = "https://github.com/stateful-y/kedro-dagster?rev=45e59e81fa4a04af9edbf3c33185805e809e4a83#45e59e81fa4a04af9edbf3c33185805e809e4a83" }
+version = "0.8.2.dev152+g8f6a6c6ef"
+source = { git = "https://github.com/stateful-y/kedro-dagster?rev=8f6a6c6efc78fc6a2cfae161a424a2890e3c3769#8f6a6c6efc78fc6a2cfae161a424a2890e3c3769" }
 dependencies = [
-    { name = "cachetools" },
     { name = "dagster" },
     { name = "dagster-dg-cli" },
     { name = "dagster-webserver" },
@@ -1827,7 +1826,7 @@ requires-dist = [
     { name = "dagster-cloud", marker = "extra == 'plus'" },
     { name = "dagster-mlflow" },
     { name = "kedro", specifier = ">=1.3,<2" },
-    { name = "kedro-dagster", git = "https://github.com/stateful-y/kedro-dagster?rev=45e59e81fa4a04af9edbf3c33185805e809e4a83" },
+    { name = "kedro-dagster", git = "https://github.com/stateful-y/kedro-dagster?rev=8f6a6c6efc78fc6a2cfae161a424a2890e3c3769" },
     { name = "kedro-datasets", extras = ["optuna-studydataset", "pandas-csvdataset", "pandas-exceldataset", "pandas-parquetdataset"], specifier = ">=9.0" },
     { name = "kedro-mlflow", specifier = ">=0.14.3" },
     { name = "mlflow", specifier = ">=2.20" },
