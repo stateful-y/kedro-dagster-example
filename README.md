@@ -87,6 +87,28 @@ The sensors count runs of these jobs only, including the runs of a backfill. An 
 
 `evaluate_model` returns the R² score of each trained model, and the dataset `<product>.<variant>.r2_score` logs it to MLflow as the metric of the same name, for example `price_predictor.test1.r2_score`. No node reads it, so it is the asset of the training nodes: `split_data_node`, `train_model_node` and `evaluate_model_node` form one asset definition, whose asset is `<env>/<product>/<variant>/r2_score`, for example `local/price_predictor/test1/r2_score`. The trained `regressor` is not an asset, because `evaluate_model` reads it in the run that tracked it. For the same reason, an asset run launched from the UI runs all its steps in one process: `definitions.py` passes the in-process executor to Dagster, wrapped with `with_kedro_hooks`.
 
+### Job factories
+
+In `staging` and `prod`, `conf/<env>/dagster.yml` defines each kind of job once, as a **job factory**: a job key that contains a `{placeholder}`. Each factory here uses `{product}`, and lists `"{product}"` in `node_namespaces`. kedro-dagster renders one job per product namespace in the environment's pipeline. For example, `"{product}__data_processing_base"` in `prod` renders `price_predictor__data_processing_base` and `reviews_predictor__data_processing_base`. A product added for the environment in `settings.py` gets its jobs without a change to `dagster.yml`.
+
+The placeholder can also appear in the job's values. In `prod`, the keyed and `data_processing` factories set `executor: "{product}_executor"`, so each product runs with its own executor from the `executors` section: `price_predictor_executor` runs in process, and `reviews_predictor_executor` runs at most 2 processes. The `data_science` factories use `sequential` for both products.
+
+In `local` and `dev`, each job is written out by its name.
+
+To list the factory keys and the jobs they render, without building the Dagster definitions:
+
+```bash
+KEDRO_ENV=prod uv run kedro dagster list-patterns -e prod
+KEDRO_ENV=prod uv run kedro dagster resolve-patterns -e prod
+```
+
+`resolve-patterns` prints one line per job, for example:
+
+```text
+price_predictor__data_processing_base  (pipeline=data_processing; namespaces=[price_predictor])
+reviews_predictor__companies_partitions_base  (pipeline=companies_partitions; namespaces=[reviews_predictor]; schedule=daily)
+```
+
 ## Installation
 
 This project uses [uv](https://docs.astral.sh/uv/) for packaging and dependency management. To install:
