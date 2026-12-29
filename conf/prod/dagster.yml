@@ -67,7 +67,8 @@ jobs:
     loggers: ["console_logger", "file_logger"]
     executor: "{product}_executor"
 
-  # No key. The train_ sensor launches it. In process: it reads the tracked model.
+  # No key. The train_ sensor launches it after data_processing succeeds.
+  # In process: evaluate_model reads the model that train_model tracked.
   "{product}__data_science_base":
     pipeline:
       pipeline_name: data_science

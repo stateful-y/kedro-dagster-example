@@ -11,9 +11,7 @@ from kedro_dagster import with_kedro_hooks
 
 from kedro_dagster_example.sensors import pair_jobs
 
-from .conftest import ALL_ENVS, reload_definitions
-
-PARTITION_KEYS = ["10.csv", "20.csv", "30.csv"]
+from .conftest import ALL_ENVS, PARTITION_KEYS, reload_definitions
 
 MULTIPROCESS = ("multiprocess", {"max_concurrent": 2})
 IN_PROCESS = ("in_process", {})
@@ -184,19 +182,13 @@ def test_schedules(env_defs):
 
 def test_assets(env_defs):
     env, loaded = env_defs
-    asset_parents = {}
-    for assets_def in loaded.defs.assets:
-        if isinstance(assets_def, dg.AssetSpec):
-            asset_parents[assets_def.key.to_user_string()] = {dep.asset_key.to_user_string() for dep in assets_def.deps}
-            continue
-        for asset_key, parents in assets_def.asset_deps.items():
-            asset_parents[asset_key.to_user_string()] = {parent.to_user_string() for parent in parents}
+    graph = loaded.defs.resolve_asset_graph()
 
-    assert not [key for key in asset_parents if key.endswith("is_company_preprocessing_done")]
+    assert not [key for key in graph.get_all_asset_keys() if key.path[-1].endswith("is_company_preprocessing_done")]
     products = {product for _, product, _ in EXPECTED_JOBS[env].values()}
     for product in products:
-        assert asset_parents[f"{env}/{product}/preprocessed_companies"] == {
-            f"{env}/{product}/preprocessed_companies_dagster_partition"
+        assert graph.get(dg.AssetKey([env, product, "preprocessed_companies"])).parent_keys == {
+            dg.AssetKey([env, product, "preprocessed_companies_dagster_partition"])
         }
 
 

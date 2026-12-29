@@ -7,7 +7,13 @@ import pandas as pd
 import pytest
 from kedro.framework.project import configure_project
 
-from .conftest import ALL_ENVS, PROJECT_PATH, _can_connect_to_postgres, reload_definitions
+from .conftest import (
+    ALL_ENVS,
+    PARTITION_KEYS,
+    _can_connect_to_postgres,
+    _partitions_dir,
+    reload_definitions,
+)
 
 KEYED_PIPELINE = "companies_partitions"
 
@@ -15,10 +21,6 @@ KEYED_PIPELINE = "companies_partitions"
 def _product(job_def) -> str:
     """Return the product namespace of a job, from the name of one of its ops."""
     return next(iter(job_def.graph.nodes)).name.split("__")[0]
-
-
-def _partitions_dir(env: str, product: str) -> Path:
-    return PROJECT_PATH / "data" / "02_intermediate" / env / product / "preprocessed_companies"
 
 
 def _job_params():
@@ -98,15 +100,13 @@ def test_all_dagster_jobs_run_for_all_envs(env, job_key, partition_key, location
         for key in keyed_job.partitions_def.get_partition_keys():
             if not (partitions_dir / key).exists():
                 _execute(location, keyed_job, key)
-
-    if "data_processing" in job_key:
         # Remove the table of an earlier run, so the row check below reads this run's table.
         partitions_dir.with_suffix(".pq").unlink(missing_ok=True)
 
     _execute(location, job_def)
 
     if "data_processing" in job_key:
-        expected_rows = sum(len(pd.read_csv(partitions_dir / key)) for key in ("10.csv", "20.csv", "30.csv"))
+        expected_rows = sum(len(pd.read_csv(partitions_dir / key)) for key in PARTITION_KEYS)
         preprocessed = pd.read_parquet(partitions_dir.with_suffix(".pq"))
         assert len(preprocessed) == expected_rows
 

@@ -80,7 +80,7 @@ def pair_jobs(
     return triples
 
 
-def _latest_run_record(instance: dg.DagsterInstance, filters: dg.RunsFilter):
+def _get_latest_run_record_or_none(instance: dg.DagsterInstance, filters: dg.RunsFilter):
     records = instance.get_run_records(filters=filters, limit=1)
     return records[0] if records else None
 
@@ -104,12 +104,12 @@ def _build_collector_sensor(
     )
     def collector(context: dg.SensorEvaluationContext):
         instance = context.instance
-        latest_processing = _latest_run_record(instance, dg.RunsFilter(job_name=processing.name))
+        latest_processing = _get_latest_run_record_or_none(instance, dg.RunsFilter(job_name=processing.name))
 
         run_ids, waiting = [], []
         for partition_key in partition_keys:
             # Latest run of the key in any status: a newer failure hides an old success.
-            latest_keyed = _latest_run_record(
+            latest_keyed = _get_latest_run_record_or_none(
                 instance,
                 dg.RunsFilter(job_name=keyed.name, tags={PARTITION_TAG: partition_key}),
             )

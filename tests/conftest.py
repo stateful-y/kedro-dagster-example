@@ -12,6 +12,7 @@ import pytest
 
 ALL_ENVS = ["local", "dev", "staging", "prod"]
 PROJECT_PATH = Path(__file__).resolve().parents[1]
+PARTITION_KEYS = ["10.csv", "20.csv", "30.csv"]
 
 # Modules whose contents depend on KEDRO_ENV, in the order they must be reloaded:
 # the settings hold the product and variant mapping, the pipelines read it, and the
@@ -26,16 +27,16 @@ ENV_DEPENDENT_MODULES = [
 ]
 
 
-def reload_project_modules(env: str) -> ModuleType:
-    """Set KEDRO_ENV to ``env`` and reload the modules that read it.
-
-    Returns the reloaded pipeline registry module.
-    """
+def reload_project_modules(env: str) -> None:
+    """Set KEDRO_ENV to ``env`` and reload the modules that read it."""
     os.environ["KEDRO_ENV"] = env
-    module = None
     for name in ENV_DEPENDENT_MODULES:
-        module = importlib.reload(importlib.import_module(name))
-    return module
+        importlib.reload(importlib.import_module(name))
+
+
+def _partitions_dir(env: str, product: str) -> Path:
+    """Return the folder of the preprocessed companies partitions of a product."""
+    return PROJECT_PATH / "data" / "02_intermediate" / env / product / "preprocessed_companies"
 
 
 def reload_definitions(env: str) -> ModuleType:

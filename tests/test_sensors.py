@@ -7,6 +7,8 @@ selected by `pytest -k <env>`. `tests_sensors` of the noxfile runs this module o
 
 from __future__ import annotations
 
+from types import SimpleNamespace
+
 import dagster as dg
 import pytest
 
@@ -40,14 +42,6 @@ def _named_jobs() -> dict[str, dg.JobDefinition]:
     }
 
 
-class _StubCodeLocation:
-    """The two attributes of `DagsterCodeLocation` that `build_sensors` reads."""
-
-    def __init__(self, named_jobs, named_schedules=None):
-        self.named_jobs = named_jobs
-        self.named_schedules = named_schedules or {}
-
-
 @pytest.fixture
 def jobs():
     return _named_jobs()
@@ -61,8 +55,8 @@ def instance():
 
 @pytest.fixture
 def sensors(jobs):
-    collector, trainer = build_sensors(_StubCodeLocation(jobs))
-    return collector, trainer
+    # A stub of the two attributes of `DagsterCodeLocation` that `build_sensors` reads.
+    return build_sensors(SimpleNamespace(named_jobs=jobs, named_schedules={}))
 
 
 def _run(job: dg.JobDefinition, instance, *, partition_key=None, fail=False) -> dg.ExecuteInProcessResult:
@@ -349,7 +343,7 @@ def test_sensors_are_stopped_by_default_without_a_schedule_of_the_keyed_job(sens
 
 def test_sensors_are_running_by_default_with_a_schedule_of_the_keyed_job(jobs):
     schedule = dg.build_schedule_from_partitioned_job(jobs[KEYED_KEY], cron_schedule="30 2 * * *")
-    location = _StubCodeLocation(jobs, {"daily": schedule})
+    location = SimpleNamespace(named_jobs=jobs, named_schedules={"daily": schedule})
 
     assert all(sensor.default_status == dg.DefaultSensorStatus.RUNNING for sensor in build_sensors(location))
 
@@ -361,10 +355,11 @@ def test_pair_jobs_returns_one_triple_per_keyed_job(jobs):
     assert pair_jobs(jobs) == [(jobs[KEYED_KEY], jobs[PROCESSING_KEY], jobs[TRAINING_KEY])]
 
 
-def test_pair_jobs_rejects_a_keyed_job_with_a_missing_partner(jobs):
-    del jobs[TRAINING_KEY]
+@pytest.mark.parametrize("partner_key", [PROCESSING_KEY, TRAINING_KEY])
+def test_pair_jobs_rejects_a_keyed_job_with_a_missing_partner(jobs, partner_key):
+    del jobs[partner_key]
 
-    with pytest.raises(ValueError, match=f"'{KEYED_KEY}' has no partner job '{TRAINING_KEY}'"):
+    with pytest.raises(ValueError, match=f"'{KEYED_KEY}' has no partner job '{partner_key}'"):
         pair_jobs(jobs)
 
 

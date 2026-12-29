@@ -89,9 +89,9 @@ The sensors count runs of these jobs only, including the runs of a backfill. An 
 
 ### Job factories
 
-In `staging` and `prod`, `conf/<env>/dagster.yml` defines each kind of job once, as a **job factory**: a job key that contains a `{placeholder}`. Each factory here uses `{product}`, and lists `"{product}"` in `node_namespaces`. kedro-dagster renders one job per product namespace in the environment's pipeline. For example, `"{product}__data_processing_base"` in `prod` renders `price_predictor__data_processing_base` and `reviews_predictor__data_processing_base`. A product added for the environment in `settings.py` gets its jobs without a change to `dagster.yml`.
+In `staging` and `prod`, `conf/<env>/dagster.yml` defines each kind of job once, as a **job factory**: a job key that contains a `{placeholder}`. Each factory here uses `{product}`, and lists `"{product}"` in `node_namespaces`. kedro-dagster renders one job per product namespace in the environment's pipeline. For example, `"{product}__data_processing_base"` in `prod` renders `price_predictor__data_processing_base` and `reviews_predictor__data_processing_base`. In `staging`, a product added for the environment in `settings.py` gets its jobs without a change to `dagster.yml`. In `prod`, it also needs a `<product>_executor` entry under `executors`, or the definitions fail to load.
 
-The placeholder can also appear in the job's values. In `prod`, the keyed and `data_processing` factories set `executor: "{product}_executor"`, so each product runs with its own executor from the `executors` section: `price_predictor_executor` runs in process, and `reviews_predictor_executor` runs at most 2 processes. The `data_science` factories use `sequential` for both products.
+The placeholder can also appear in the job's values. In `prod`, the keyed and `data_processing` factories set `executor: "{product}_executor"`, so each product runs with its own executor from the `executors` section: `price_predictor_executor` runs in process, and `reviews_predictor_executor` runs at most 2 processes. The `data_science` factories use the in-process executor `sequential` for both products, because `evaluate_model` reads the model that `train_model` tracked in the same run.
 
 In `local` and `dev`, each job is written out by its name.
 
@@ -189,11 +189,11 @@ for key in 10.csv 20.csv 30.csv; do
 done
 ```
 
-Without `DAGSTER_HOME`, `dagster job execute` and `kedro dagster dev` each store their runs in a temporary folder that is deleted when the command exits. The runs of this loop then do not appear in the Dagster UI, and the sensors do not see them. To keep the runs and share them, export the same folder in both shells, for example `export DAGSTER_HOME="$HOME/dagster_home"`.
+Without `DAGSTER_HOME`, `dagster job execute` and `kedro dagster dev` each store their runs in a temporary folder that is deleted when the command exits. The runs of this loop then do not appear in the Dagster UI, and the sensors do not see them. To keep the runs and share them, export the same folder in both shells, for example `mkdir -p "$HOME/dagster_home" && export DAGSTER_HOME="$HOME/dagster_home"`.
 
 To chain the jobs in `local` as in `staging`, start the sensors in the Dagster UI: open the **Automation** page, and turn on `collect_local__price_predictor_data_processing_test1` and `train_local__price_predictor_data_science_test1`. The sensors are evaluated by the Dagster daemon, which `kedro dagster dev` starts. Then launch a backfill of the keyed job for every key.
 
-If a `data_science` run fails, re-execute the whole run, not "from failure": its three nodes share the tracked regressor, and kedro-dagster refuses a re-execution that runs only some of them. See the [kedro-dagster upgrade guide](https://kedro-dagster.readthedocs.io/en/latest/pages/how-to/upgrade-from-0-8/).
+If a `data_science` run fails, re-execute the whole run, not "from failure": its three nodes are linked by in-memory data and the tracked regressor, and kedro-dagster refuses a re-execution that runs only some of them. See the [kedro-dagster upgrade guide](https://kedro-dagster.readthedocs.io/en/latest/pages/how-to/upgrade-from-0-8/).
 
 > [!WARNING]
 > Do not launch a `data_processing` job by hand while runs of its keyed job are in progress. The collector sensor counts only keyed runs created after the latest `data_processing` run, so the keyed runs in progress no longer count. The collection then waits for new runs of every key: the next tick of the schedule in `staging` and `prod`, or a new backfill in `local` and `dev`.
@@ -242,8 +242,6 @@ docker run --rm -e KEDRO_ENV=staging -e KEDRO_LOGGING_MODULE_ALLOWLIST=kedro_dag
 ```
 
 A Dagster deployment runs the code location server of each environment from this same image, with `KEDRO_ENV` set for that code location (for example, in the code location settings of Dagster on Kubernetes).
-
-In `prod`, the `data_science` jobs use the in-process executor `sequential`, because `evaluate_model` reads the model that `train_model` tracked in the same run. The keyed and `data_processing` jobs keep the executor of their product.
 
 After the first deploy of this version to `staging` or `prod`, start each keyed schedule once from the **Automation** page of the Dagster UI: `<keyed job key>_daily_schedule`, for example `price_predictor__companies_partitions_base_daily_schedule` and `reviews_predictor__companies_partitions_base_daily_schedule` in `prod`. kedro-dagster creates schedules stopped, while the sensors start running, so no run starts until the schedules are on. Dagster keeps a started schedule running across later deploys.
 
