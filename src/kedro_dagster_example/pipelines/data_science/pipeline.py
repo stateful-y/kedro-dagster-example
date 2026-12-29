@@ -22,7 +22,7 @@ def create_pipeline(**kwargs) -> Pipeline:
         Node(
             func=evaluate_model,
             inputs=["regressor", "X_test", "y_test"],
-            outputs=None,
+            outputs="r2_score",
             name="evaluate_model_node",
         ),
     ])

@@ -2,7 +2,7 @@ from collections.abc import Callable
 from typing import Any
 
 import pandas as pd
-from kedro_dagster import NOTHING_OUTPUT, logging
+from kedro_dagster import logging
 
 
 def _is_true(x: pd.Series) -> pd.Series:
@@ -21,10 +21,7 @@ def _parse_money(x: pd.Series) -> pd.Series:
     return x
 
 
-def concatenate_partitions(
-    df_partitions: dict[str, Callable[[], Any]],
-    are_partitions_processed: None = None,
-) -> pd.DataFrame:
+def concatenate_partitions(df_partitions: dict[str, Callable[[], Any]]) -> pd.DataFrame:
     """Concatenate input partitions into one pandas DataFrame.
 
     Args:
@@ -51,7 +48,7 @@ def concatenate_partitions(
     return df
 
 
-def preprocess_companies(companies: dict) -> pd.DataFrame:
+def preprocess_companies(companies: dict[str, Callable[[], pd.DataFrame]]) -> dict[str, pd.DataFrame]:
     """Preprocesses the data for companies.
 
     Args:
@@ -59,8 +56,8 @@ def preprocess_companies(companies: dict) -> pd.DataFrame:
 
     Returns
     -------
-        Preprocessed data, with `company_rating` converted to a float and
-        `iata_approved` converted to boolean.
+        Preprocessed partitions, keyed by output partition (`1.csv` gives `10.csv`),
+        with `company_rating` converted to a float and `iata_approved` converted to boolean.
     """
     logger = logging.getLogger(__name__)
 
@@ -73,7 +70,7 @@ def preprocess_companies(companies: dict) -> pd.DataFrame:
 
         downstream_partition_key = upstream_partition_key.split(".csv")[0] + "0.csv"
         preprocess_companies[downstream_partition_key] = preprocess_companies_df
-    return preprocess_companies, NOTHING_OUTPUT
+    return preprocess_companies
 
 
 def preprocess_shuttles(shuttles: pd.DataFrame) -> pd.DataFrame:

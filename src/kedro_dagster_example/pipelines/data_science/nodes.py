@@ -45,15 +45,20 @@ def train_model(X_train: pd.DataFrame, y_train: pd.Series) -> RegressorMixin:
     return regressor
 
 
-def evaluate_model(regressor: RegressorMixin, X_test: pd.DataFrame, y_test: pd.Series):
-    """Calculates and logs the coefficient of determination.
+def evaluate_model(regressor: RegressorMixin, X_test: pd.DataFrame, y_test: pd.Series) -> float:
+    """Calculates, logs and returns the coefficient of determination.
 
     Args:
         regressor: Trained model.
         X_test: Testing data of independent features.
         y_test: Testing data for price.
+
+    Returns
+    -------
+        The coefficient of determination (R^2) of the model on the test data.
     """
     logger = logging.getLogger(__name__)
     y_pred = regressor.predict(X_test)
-    score = r2_score(y_test, y_pred)
+    score = float(r2_score(y_test, y_pred))
     logger.info("Model has a coefficient R^2 of %.3f on test data.", score)
+    return score

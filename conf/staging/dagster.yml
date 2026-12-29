@@ -39,10 +39,29 @@ schedules:
 jobs:
   # Job factories: a key with a '{placeholder}' marker expands into one concrete
   # job per pipeline namespace. Here '{product}' binds to the namespaces of each
-  # pipeline (reviews_predictor, price_predictor), so the two factory keys below
-  # render four jobs: reviews_predictor__data_processing_candidate1,
-  # price_predictor__data_processing_candidate1, and the data_science pair.
-  # Preview the expansion with `kedro dagster resolve-patterns -e staging`.
+  # pipeline (reviews_predictor, price_predictor), so the three factory keys below
+  # render six jobs: reviews_predictor__companies_partitions_candidate1,
+  # price_predictor__companies_partitions_candidate1, and the data_processing and
+  # data_science pairs. Dagster names each job '<env>__<key>', for example
+  # staging__price_predictor__companies_partitions_candidate1.
+  # Preview the expansion with
+  # `KEDRO_ENV=staging kedro dagster resolve-patterns -e staging`.
+
+  # Keyed jobs: each run preprocesses one companies partition key. The daily
+  # schedule launches one run per key (10.csv, 20.csv and 30.csv) at each tick.
+  "{product}__companies_partitions_candidate1":
+    pipeline:
+      pipeline_name: companies_partitions
+      node_namespaces:
+      - "{product}"
+      tags:
+      - candidate1
+    loggers: ["file_logger", "console_logger"]
+    executor: multiprocessing
+    schedule: daily
+
+  # Not scheduled: the sensors of `sensors.py` launch data_processing once every
+  # key of the keyed job has succeeded, then data_science after it succeeds.
   "{product}__data_processing_candidate1":
     pipeline:
       pipeline_name: data_processing
@@ -52,7 +71,6 @@ jobs:
       - candidate1
     loggers: ["file_logger", "console_logger"]
     executor: multiprocessing
-    schedule: daily
 
   "{product}__data_science_candidate1":
     pipeline:
@@ -63,4 +81,3 @@ jobs:
       - candidate1
     loggers: ["file_logger", "console_logger"]
     executor: sequential
-    schedule: daily

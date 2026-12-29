@@ -18,6 +18,21 @@ executors:
       max_concurrent: 2
 
 jobs:
+  # Keyed job: `preprocess_companies_node` reads and writes partitioned datasets,
+  # so each run processes one partition key (10.csv, 20.csv or 30.csv).
+  price_predictor_companies_partitions_test1:
+    pipeline:
+      pipeline_name: companies_partitions
+      node_namespaces:
+      - price_predictor
+      tags:
+      - test1
+    loggers: ["console_logger"]
+    executor: sequential
+
+  # Jobs with no key. Once started from the Automation page (they are stopped by
+  # default here), the sensors of `sensors.py` launch `data_processing` when every
+  # key of the keyed job has succeeded, then `data_science` after it succeeds.
   price_predictor_data_processing_test1:
     pipeline:
       pipeline_name: data_processing

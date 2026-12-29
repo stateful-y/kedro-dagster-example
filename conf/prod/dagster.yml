@@ -32,6 +32,10 @@ executors:
   price_predictor_executor:
     in_process:
 
+  # Runs every step of a run in one process.
+  sequential:
+    in_process: {}
+
 schedules:
   daily:
     cron_schedule: "30 2 * * *"
@@ -39,9 +43,29 @@ schedules:
 jobs:
   # Job factories with whole-body interpolation: '{product}' binds to each
   # namespace (reviews_predictor, price_predictor) and is substituted everywhere
-  # in the body, including the executor reference '{product}_executor'. The two
-  # keys render four jobs, each wired to its product's executor.
-  # Preview with `kedro dagster resolve-patterns -e prod`.
+  # in the body. The three keys render six jobs. Dagster names each job
+  # '<env>__<key>', for example prod__price_predictor__companies_partitions_base.
+  # The keyed and data_processing factories interpolate the executor reference
+  # '{product}_executor', so each product gets its own executor. The data_science
+  # factory uses 'sequential' for both products: `evaluate_model` reads the model
+  # that `train_model` tracked with kedro-mlflow, which only works in one process.
+  # Preview with `KEDRO_ENV=prod kedro dagster resolve-patterns -e prod`.
+
+  # Keyed jobs: each run preprocesses one companies partition key. The daily
+  # schedule launches one run per key (10.csv, 20.csv and 30.csv) at each tick.
+  "{product}__companies_partitions_base":
+    pipeline:
+      pipeline_name: companies_partitions
+      node_namespaces:
+      - "{product}"
+      tags:
+      - base
+    loggers: ["console_logger", "file_logger"]
+    executor: "{product}_executor"
+    schedule: daily
+
+  # Not scheduled: the sensors of `sensors.py` launch data_processing once every
+  # key of the keyed job has succeeded, then data_science after it succeeds.
   "{product}__data_processing_base":
     pipeline:
       pipeline_name: data_processing
@@ -51,7 +75,6 @@ jobs:
       - base
     loggers: ["console_logger", "file_logger"]
     executor: "{product}_executor"
-    schedule: daily
 
   "{product}__data_science_base":
     pipeline:
@@ -61,5 +84,4 @@ jobs:
       tags:
       - base
     loggers: ["console_logger", "file_logger"]
-    executor: "{product}_executor"
-    schedule: daily
+    executor: sequential

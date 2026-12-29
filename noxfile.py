@@ -53,6 +53,24 @@ def tests(session: nox.Session, kedro_env: str) -> None:
     )
 
 
+@nox.session(python="3.13", venv_backend="uv")
+def tests_sensors(session: nox.Session) -> None:
+    """Run the unit tests of the ordering sensors.
+
+    They use stub jobs and no Kedro environment, so `tests` (which selects with
+    `-k <env>`) does not run them, and this session runs them once.
+    """
+    session.run_install(
+        "uv",
+        "sync",
+        "--no-default-groups",
+        "--group",
+        "tests",
+        env={"UV_PROJECT_ENVIRONMENT": session.virtualenv.location},
+    )
+    session.run("uv", "run", "pytest", "tests/test_sensors.py", *session.posargs)
+
+
 @nox.session(venv_backend="uv")
 def fix(session: nox.Session) -> None:
     """Format the code base to adhere to our styles, and complain about what we cannot do automatically."""

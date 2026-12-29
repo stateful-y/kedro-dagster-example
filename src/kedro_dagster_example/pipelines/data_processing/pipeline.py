@@ -5,7 +5,6 @@ from kedro_dagster_example import settings
 from .nodes import (
     concatenate_partitions,
     create_model_input_table,
-    preprocess_companies,
     preprocess_shuttles,
 )
 
@@ -13,14 +12,8 @@ from .nodes import (
 def create_pipeline(**kwargs) -> Pipeline:
     data_processing = Pipeline([
         Node(
-            func=preprocess_companies,
-            inputs="companies_dagster_partition",
-            outputs=["preprocessed_companies_dagster_partition", "is_company_preprocessing_done"],
-            name="preprocess_companies_node",
-        ),
-        Node(
             func=concatenate_partitions,
-            inputs=["preprocessed_companies_partition", "is_company_preprocessing_done"],
+            inputs="preprocessed_companies_dagster_partition",
             outputs="preprocessed_companies",
             name="concatenate_preprocessed_companies_partitions_node",
         ),
@@ -56,7 +49,6 @@ def create_pipeline(**kwargs) -> Pipeline:
             pipeline(
                 data_processing,
                 inputs={
-                    "companies_dagster_partition": "companies_dagster_partition",
                     "shuttles_partition": "shuttles_partition",
                     "reviews_partition": "reviews_partition",
                 },

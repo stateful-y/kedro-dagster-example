@@ -46,6 +46,11 @@ plus = [
 [tool.hatch.metadata]
 allow-direct-references = true
 
+# Until the kedro-dagster release, kedro-dagster comes from a pinned commit of
+# PR #395 (feat/native-partitioned-jobs). uv needs git to fetch it.
+[tool.uv.sources]
+kedro-dagster = { git = "https://github.com/stateful-y/kedro-dagster", rev = "45e59e81fa4a04af9edbf3c33185805e809e4a83" }
+
 [tool.hatch.version]
 source = "vcs"
 fallback-version = "0.0.0"

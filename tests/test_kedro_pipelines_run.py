@@ -5,7 +5,7 @@ import pytest
 from kedro.framework.project import configure_project
 from kedro.framework.session import KedroSession
 
-from .conftest import ALL_ENVS, PROJECT_PATH, _can_connect_to_postgres
+from .conftest import ALL_ENVS, PROJECT_PATH, _can_connect_to_postgres, reload_project_modules
 
 
 def _env_tag_pipeline_triplets():
@@ -20,8 +20,9 @@ def _env_tag_pipeline_triplets():
         settings_mod = importlib.import_module("kedro_dagster_example.settings")
         importlib.reload(settings_mod)
 
-        # Pipelines are registered in pipeline_registry; choose names per env
-        pipeline_names = ["data_processing", "data_science"]
+        # Pipelines are registered in pipeline_registry; choose names per env.
+        # companies_partitions writes the partitions that data_processing reads.
+        pipeline_names = ["companies_partitions", "data_processing", "data_science"]
         if env in ("local", "dev"):
             pipeline_names.append("model_tuning")
 
@@ -32,28 +33,10 @@ def _env_tag_pipeline_triplets():
     return triplets
 
 
-def _reload_modules_for_env(env: str):
-    os.environ["KEDRO_ENV"] = env
-    # Reload settings and all pipeline modules that depend on it
-    settings_mod = importlib.import_module("kedro_dagster_example.settings")
-    data_processing_mod = importlib.import_module("kedro_dagster_example.pipelines.data_processing.pipeline")
-    data_science_mod = importlib.import_module("kedro_dagster_example.pipelines.data_science.pipeline")
-    model_tuning_mod = importlib.import_module("kedro_dagster_example.pipelines.model_tuning.pipeline")
-    registry_mod = importlib.import_module("kedro_dagster_example.pipeline_registry")
-
-    importlib.reload(settings_mod)
-    importlib.reload(data_processing_mod)
-    importlib.reload(data_science_mod)
-    importlib.reload(model_tuning_mod)
-    importlib.reload(registry_mod)
-
-    return registry_mod
-
-
 @pytest.mark.parametrize("env,tag,pipeline_name", _env_tag_pipeline_triplets())
 def test_all_pipelines_run_for_all_tags(env, tag, pipeline_name):
     # Ensure modules reflect the selected env
-    _reload_modules_for_env(env)
+    reload_project_modules(env)
 
     # Create a Kedro session with the chosen env and run each pipeline once
     # Each pipeline definition already expands across namespaces/variants
@@ -70,7 +53,13 @@ def test_all_pipelines_run_for_all_tags(env, tag, pipeline_name):
             pytest.skip("Postgres is not available; skipping dev environment tests for `model_tuning`.")
 
     with KedroSession.create(project_path=PROJECT_PATH, env=env) as session:
-        run_kwargs = {"pipeline_name": pipeline_name}
+        if pipeline_name == "data_processing":
+            # A KedroSession allows one run only, so the partitions that
+            # data_processing reads are written in the same run. The test then
+            # also passes when it is selected alone.
+            run_kwargs = {"pipeline_names": ["companies_partitions", "data_processing"]}
+        else:
+            run_kwargs = {"pipeline_name": pipeline_name}
         if pipeline_name in ("data_science", "model_tuning"):
             run_kwargs["tags"] = [tag]
         session.run(**run_kwargs)
