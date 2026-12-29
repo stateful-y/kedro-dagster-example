@@ -79,6 +79,8 @@ The jobs with no key have no schedule. Two sensors of `src/kedro_dagster_example
 1. `collect_<data_processing job>`, for example `collect_staging__price_predictor__data_processing_candidate1`, requests one run of the `data_processing` job once the latest run of every key of the keyed job has succeeded and was created after the latest `data_processing` run. Until then, its tick names the keys it waits for. A failed key stops the collection until that key's latest run succeeds.
 2. `train_<data_science job>`, for example `train_staging__price_predictor__data_science_candidate1`, requests one run of the `data_science` job when a run of the `data_processing` job succeeds. A failed `data_processing` run requests nothing.
 
+The sensors pair the jobs by their keys in `dagster.yml`: a keyed job key contains `companies_partitions`, and its two partner jobs have the same key with `data_processing` and `data_science` in its place. A partitioned job whose key does not contain `companies_partitions`, or a keyed job without both partners, fails to load.
+
 The sensors are running by default where a schedule launches the keyed job (`staging` and `prod`). In `local` and `dev`, they are defined but stopped by default.
 
 The sensors count runs of these jobs only, including the runs of a backfill. An asset run does not count: re-run a failed key from the **Partitions** tab of the keyed job, not from the asset page, or the collector keeps waiting for that key.

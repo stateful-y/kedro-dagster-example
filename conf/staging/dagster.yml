@@ -37,22 +37,10 @@ schedules:
     cron_schedule: "30 2 * * *"
 
 jobs:
-  # Job factories: a key with a '{placeholder}' marker expands into one concrete
-  # job per pipeline namespace. Here '{product}' binds to the namespaces of each
-  # pipeline (reviews_predictor, price_predictor), so the three factory keys below
-  # render six jobs: reviews_predictor__companies_partitions_candidate1,
-  # price_predictor__companies_partitions_candidate1, and the data_processing and
-  # data_science pairs. Dagster names each job '<env>__<key>', for example
-  # staging__price_predictor__companies_partitions_candidate1.
-  # Preview the expansion with
-  # `KEDRO_ENV=staging kedro dagster resolve-patterns -e staging`.
+  # Factories: '{product}' renders one job per product namespace.
+  # The sensors pair jobs whose keys differ only in `companies_partitions`.
 
-  # Keyed jobs: each run preprocesses one companies partition key. The daily
-  # schedule launches one run per key (10.csv, 20.csv and 30.csv) at each tick.
-  # The sensors of `sensors.py` pair jobs by key: a keyed job key contains
-  # `companies_partitions`, and its partner jobs have the same key with
-  # `data_processing` and `data_science` in its place. A partitioned job with
-  # another key fails to load.
+  # One run per partition key. The daily schedule launches all three.
   "{product}__companies_partitions_candidate1":
     pipeline:
       pipeline_name: companies_partitions
@@ -64,8 +52,7 @@ jobs:
     executor: multiprocessing
     schedule: daily
 
-  # Not scheduled: the sensors of `sensors.py` launch data_processing once every
-  # key of the keyed job has succeeded, then data_science after it succeeds.
+  # No key. The collect_ sensor launches it once every key has succeeded.
   "{product}__data_processing_candidate1":
     pipeline:
       pipeline_name: data_processing
@@ -76,6 +63,7 @@ jobs:
     loggers: ["file_logger", "console_logger"]
     executor: multiprocessing
 
+  # No key. The train_ sensor launches it after data_processing succeeds.
   "{product}__data_science_candidate1":
     pipeline:
       pipeline_name: data_science

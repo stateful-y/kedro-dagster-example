@@ -108,14 +108,12 @@ def _build_collector_sensor(
 
         run_ids, waiting = [], []
         for partition_key in partition_keys:
-            # The latest run of the key in any status, so that a newer run that is
-            # queued, in progress or failed hides an older success of the same key.
+            # Latest run of the key in any status: a newer failure hides an old success.
             latest_keyed = _latest_run_record(
                 instance,
                 dg.RunsFilter(job_name=keyed.name, tags={PARTITION_TAG: partition_key}),
             )
-            # Run records are numbered in creation order, so a keyed run counts only
-            # when it was created after the latest data_processing run, in any status.
+            # Count it only if created after the latest data_processing run.
             if (
                 latest_keyed is None
                 or latest_keyed.dagster_run.status != dg.DagsterRunStatus.SUCCESS
@@ -130,8 +128,7 @@ def _build_collector_sensor(
                 f"Waiting for the latest run of {keyed.name} to succeed, created after the latest "
                 f"run of {processing.name}, for the keys: {', '.join(waiting)}."
             )
-        # The same keyed runs give the same run key, so the sensor daemon drops a
-        # repeated request until a newer keyed run succeeds for every key.
+        # Same keyed runs, same run key: the daemon drops a repeated request.
         return dg.RunRequest(run_key=",".join(run_ids))
 
     return collector
@@ -151,9 +148,7 @@ def _build_training_sensor(
         description=f"Requests a run of {training.name} when a run of {processing.name} succeeds.",
     )
     def trainer(context: dg.RunStatusSensorContext):
-        # Under the sensor daemon, `run_status=SUCCESS` already filters out the other
-        # runs, so this check never triggers there. It is here so that a direct call
-        # of the sensor, as in the unit tests, also refuses a run that did not succeed.
+        # The daemon already filters on SUCCESS. This check covers direct calls.
         if context.dagster_run.status != dg.DagsterRunStatus.SUCCESS:
             return dg.SkipReason(
                 f"Run {context.dagster_run.run_id} of {processing.name} has the status "

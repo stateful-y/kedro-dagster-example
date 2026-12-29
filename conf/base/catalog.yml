@@ -49,9 +49,6 @@ shuttles_partition:
       description: "Partition of raw CSV file containing shuttles' data."
       group_name: initial
 
-# The score of each trained model, logged as an MLflow metric. No node reads it, so it
-# gives the training nodes an asset in Dagster. The explicit key keeps the metrics of
-# several products and variants apart when one `kedro run` logs them all.
 "{namespace}.{variant}.r2_score":
   type: kedro_mlflow.io.metrics.MlflowMetricDataset
   key: "{namespace}.{variant}.r2_score"

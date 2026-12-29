@@ -25,14 +25,14 @@ loggers:
         formatter: simple
 
 executors:
-  # Named per product so a factory can select one by interpolating '{product}'.
+  # Named per product, so a factory selects one with '{product}_executor'.
   reviews_predictor_executor:
     multiprocess:
       max_concurrent: 2
   price_predictor_executor:
     in_process:
 
-  # Runs every step of a run in one process.
+  # Used by both products.
   sequential:
     in_process: {}
 
@@ -41,22 +41,10 @@ schedules:
     cron_schedule: "30 2 * * *"
 
 jobs:
-  # Job factories with whole-body interpolation: '{product}' binds to each
-  # namespace (reviews_predictor, price_predictor) and is substituted everywhere
-  # in the body. The three keys render six jobs. Dagster names each job
-  # '<env>__<key>', for example prod__price_predictor__companies_partitions_base.
-  # The keyed and data_processing factories interpolate the executor reference
-  # '{product}_executor', so each product gets its own executor. The data_science
-  # factory uses 'sequential' for both products: `evaluate_model` reads the model
-  # that `train_model` tracked with kedro-mlflow, which only works in one process.
-  # Preview with `KEDRO_ENV=prod kedro dagster resolve-patterns -e prod`.
+  # Factories: '{product}' renders one job per product namespace.
+  # The sensors pair jobs whose keys differ only in `companies_partitions`.
 
-  # Keyed jobs: each run preprocesses one companies partition key. The daily
-  # schedule launches one run per key (10.csv, 20.csv and 30.csv) at each tick.
-  # The sensors of `sensors.py` pair jobs by key: a keyed job key contains
-  # `companies_partitions`, and its partner jobs have the same key with
-  # `data_processing` and `data_science` in its place. A partitioned job with
-  # another key fails to load.
+  # One run per partition key. The daily schedule launches all three.
   "{product}__companies_partitions_base":
     pipeline:
       pipeline_name: companies_partitions
@@ -68,8 +56,7 @@ jobs:
     executor: "{product}_executor"
     schedule: daily
 
-  # Not scheduled: the sensors of `sensors.py` launch data_processing once every
-  # key of the keyed job has succeeded, then data_science after it succeeds.
+  # No key. The collect_ sensor launches it once every key has succeeded.
   "{product}__data_processing_base":
     pipeline:
       pipeline_name: data_processing
@@ -80,6 +67,7 @@ jobs:
     loggers: ["console_logger", "file_logger"]
     executor: "{product}_executor"
 
+  # No key. The train_ sensor launches it. In process: it reads the tracked model.
   "{product}__data_science_base":
     pipeline:
       pipeline_name: data_science

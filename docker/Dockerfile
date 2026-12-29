@@ -27,10 +27,8 @@ ENV PYTHONFAULTHANDLER=1 \
     UV_PYTHON=python3.13
 
 # ------------------------------------------------------------------
-# Temporary: until the next kedro-dagster release, pyproject.toml takes
-# kedro-dagster from a pinned commit of its git repository, and uv needs
-# git to fetch it. Remove this step when the release replaces the git
-# reference. The build context still leaves out `.git`.
+# Temporary: uv needs git to fetch the pinned kedro-dagster commit.
+# Remove this step after the kedro-dagster release.
 # ------------------------------------------------------------------
 RUN apt-get update && apt-get install -y --no-install-recommends git && rm -rf /var/lib/apt/lists/*
 

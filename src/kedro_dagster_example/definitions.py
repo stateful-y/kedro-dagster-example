@@ -12,10 +12,8 @@ KEDRO_ENV = os.getenv("KEDRO_ENV", "local")
 translator = KedroProjectTranslator(env=KEDRO_ENV)
 dagster_code_location = translator.to_dagster()
 
-# Every job names its executor in dagster.yml, so this executor runs asset runs.
-# It runs every step in one process: `evaluate_model` reads the model that
-# `train_model` tracked with kedro-mlflow, which only works within one process.
-# `with_kedro_hooks` fires the Kedro pipeline hooks from the executor.
+# Default executor, used by asset runs. In process, because `evaluate_model`
+# reads the model that `train_model` tracked with kedro-mlflow.
 default_executor = with_kedro_hooks(dg.in_process_executor, dagster_code_location.kedro_runs)
 
 defs = dg.Definitions(
